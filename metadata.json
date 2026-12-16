@@ -1,0 +1,6 @@
+{
+  "name": "CODEHUSTLERS ERP",
+  "description": "Complete Business & Project Management System for CODEHUSTLERS — CRM, Projects, Tasks, Quotations, Invoices, Payments, Expenses, Reminders, Team Communication, Documents, Reports, and Audit Logs.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

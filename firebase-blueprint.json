@@ -1,0 +1,449 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Internal staff account, role assignment, and employee profile",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128 },
+        "employeeCode": { "type": "string", "maxLength": 40 },
+        "email": { "type": "string", "format": "email", "maxLength": 160 },
+        "fullName": { "type": "string", "maxLength": 120 },
+        "role": { "type": "string", "enum": ["SUPER_ADMIN", "ADMIN", "EMPLOYEE", "ACCOUNTANT"] },
+        "designation": { "type": "string", "maxLength": 100 },
+        "department": { "type": "string", "maxLength": 80 },
+        "phone": { "type": "string", "maxLength": 40 },
+        "joiningDate": { "type": "string", "maxLength": 30 },
+        "status": { "type": "string", "enum": ["Active", "Inactive", "On Leave"] },
+        "avatarUrl": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "fullName", "role", "status"]
+    },
+    "ReferenceSequence": {
+      "title": "ReferenceSequence",
+      "description": "Atomic yearly sequence counter for CH-* reference numbers",
+      "type": "object",
+      "properties": {
+        "prefix": { "type": "string", "maxLength": 20 },
+        "entityType": { "type": "string", "maxLength": 20 },
+        "year": { "type": "number" },
+        "lastNumber": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["prefix", "entityType", "year", "lastNumber"]
+    },
+    "Client": {
+      "title": "Client",
+      "description": "CRM client organization and contact profile",
+      "type": "object",
+      "properties": {
+        "referenceNumber": { "type": "string", "maxLength": 40 },
+        "companyName": { "type": "string", "maxLength": 160 },
+        "contactPerson": { "type": "string", "maxLength": 120 },
+        "phone": { "type": "string", "maxLength": 40 },
+        "whatsapp": { "type": "string", "maxLength": 40 },
+        "email": { "type": "string", "maxLength": 160 },
+        "address": { "type": "string", "maxLength": 400 },
+        "companyDetails": { "type": "string", "maxLength": 1000 },
+        "website": { "type": "string", "maxLength": 240 },
+        "facebookPage": { "type": "string", "maxLength": 240 },
+        "notes": { "type": "string", "maxLength": 3000 },
+        "status": { "type": "string", "enum": ["Lead", "Active", "Inactive", "Archived"] },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "isDemo": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["referenceNumber", "companyName", "contactPerson", "status", "createdBy"]
+    },
+    "Project": {
+      "title": "Project",
+      "description": "Client project record with budget, timeline, and team members",
+      "type": "object",
+      "properties": {
+        "referenceNumber": { "type": "string", "maxLength": 40 },
+        "title": { "type": "string", "maxLength": 200 },
+        "clientId": { "type": "string", "maxLength": 128 },
+        "clientName": { "type": "string", "maxLength": 160 },
+        "category": { "type": "string", "maxLength": 80 },
+        "description": { "type": "string", "maxLength": 4000 },
+        "requirements": { "type": "string", "maxLength": 4000 },
+        "startDate": { "type": "string", "maxLength": 30 },
+        "expectedDeliveryDate": { "type": "string", "maxLength": 30 },
+        "actualCompletionDate": { "type": "string", "maxLength": 30 },
+        "budget": { "type": "number" },
+        "agreedPrice": { "type": "number" },
+        "advancePayment": { "type": "number" },
+        "remainingPayment": { "type": "number" },
+        "priority": { "type": "string", "enum": ["Low", "Medium", "High", "Urgent"] },
+        "managerId": { "type": "string", "maxLength": 128 },
+        "managerName": { "type": "string", "maxLength": 120 },
+        "memberIds": { "type": "array" },
+        "status": { "type": "string", "maxLength": 40 },
+        "progress": { "type": "number" },
+        "notes": { "type": "string", "maxLength": 4000 },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "isDemo": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["referenceNumber", "title", "clientId", "category", "status", "priority", "managerId", "createdBy"]
+    },
+    "Task": {
+      "title": "Task",
+      "description": "Project task with assignees, dependencies, subtasks, and hours",
+      "type": "object",
+      "properties": {
+        "referenceNumber": { "type": "string", "maxLength": 40 },
+        "title": { "type": "string", "maxLength": 200 },
+        "description": { "type": "string", "maxLength": 3000 },
+        "projectId": { "type": "string", "maxLength": 128 },
+        "projectTitle": { "type": "string", "maxLength": 200 },
+        "department": { "type": "string", "maxLength": 80 },
+        "assigneeIds": { "type": "array" },
+        "assignedBy": { "type": "string", "maxLength": 128 },
+        "assignedByName": { "type": "string", "maxLength": 120 },
+        "startDate": { "type": "string", "maxLength": 30 },
+        "dueDate": { "type": "string", "maxLength": 30 },
+        "priority": { "type": "string", "enum": ["Low", "Medium", "High", "Urgent"] },
+        "status": { "type": "string", "enum": ["To Do", "Assigned", "In Progress", "Waiting", "Under Review", "Revision Required", "Completed", "Cancelled"] },
+        "estimatedHours": { "type": "number" },
+        "actualHours": { "type": "number" },
+        "completionPercent": { "type": "number" },
+        "dependencyTaskId": { "type": "string", "maxLength": 128 },
+        "subtasks": { "type": "array" },
+        "completedBy": { "type": "string", "maxLength": 128 },
+        "completedByName": { "type": "string", "maxLength": 120 },
+        "completedAt": { "type": "string", "maxLength": 40 },
+        "isDemo": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["referenceNumber", "title", "projectId", "status", "priority", "assignedBy"]
+    },
+    "Quotation": {
+      "title": "Quotation",
+      "description": "Client quotation and proposal with line items",
+      "type": "object",
+      "properties": {
+        "referenceNumber": { "type": "string", "maxLength": 40 },
+        "clientId": { "type": "string", "maxLength": 128 },
+        "clientName": { "type": "string", "maxLength": 160 },
+        "projectTitle": { "type": "string", "maxLength": 200 },
+        "projectCategory": { "type": "string", "maxLength": 80 },
+        "items": { "type": "array" },
+        "subtotal": { "type": "number" },
+        "discount": { "type": "number" },
+        "taxPercent": { "type": "number" },
+        "taxAmount": { "type": "number" },
+        "totalAmount": { "type": "number" },
+        "paymentTerms": { "type": "string", "maxLength": 1000 },
+        "validityDate": { "type": "string", "maxLength": 30 },
+        "notes": { "type": "string", "maxLength": 2000 },
+        "termsAndConditions": { "type": "string", "maxLength": 3000 },
+        "status": { "type": "string", "enum": ["Draft", "Sent", "Viewed", "Approved", "Rejected", "Expired"] },
+        "convertedProjectId": { "type": "string", "maxLength": 128 },
+        "convertedInvoiceId": { "type": "string", "maxLength": 128 },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "isDemo": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["referenceNumber", "clientId", "projectTitle", "totalAmount", "status", "createdBy"]
+    },
+    "Invoice": {
+      "title": "Invoice",
+      "description": "Client invoice with balance tracking",
+      "type": "object",
+      "properties": {
+        "referenceNumber": { "type": "string", "maxLength": 40 },
+        "clientId": { "type": "string", "maxLength": 128 },
+        "clientName": { "type": "string", "maxLength": 160 },
+        "projectId": { "type": "string", "maxLength": 128 },
+        "projectTitle": { "type": "string", "maxLength": 200 },
+        "invoiceDate": { "type": "string", "maxLength": 30 },
+        "dueDate": { "type": "string", "maxLength": 30 },
+        "items": { "type": "array" },
+        "subtotal": { "type": "number" },
+        "discount": { "type": "number" },
+        "taxAmount": { "type": "number" },
+        "totalAmount": { "type": "number" },
+        "amountPaid": { "type": "number" },
+        "remainingBalance": { "type": "number" },
+        "paymentInstructions": { "type": "string", "maxLength": 1000 },
+        "status": { "type": "string", "enum": ["Unpaid", "Partially Paid", "Paid", "Overdue", "Refunded"] },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "isDemo": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["referenceNumber", "clientId", "invoiceDate", "dueDate", "totalAmount", "status", "createdBy"]
+    },
+    "Payment": {
+      "title": "Payment",
+      "description": "Recorded payment against a client invoice",
+      "type": "object",
+      "properties": {
+        "referenceNumber": { "type": "string", "maxLength": 40 },
+        "clientId": { "type": "string", "maxLength": 128 },
+        "clientName": { "type": "string", "maxLength": 160 },
+        "projectId": { "type": "string", "maxLength": 128 },
+        "invoiceId": { "type": "string", "maxLength": 128 },
+        "invoiceReference": { "type": "string", "maxLength": 40 },
+        "amount": { "type": "number" },
+        "paymentMethod": { "type": "string", "enum": ["Cash", "Bank Transfer", "bKash", "Nagad", "Rocket", "Other"] },
+        "transactionId": { "type": "string", "maxLength": 120 },
+        "paymentDate": { "type": "string", "maxLength": 30 },
+        "receivedBy": { "type": "string", "maxLength": 120 },
+        "notes": { "type": "string", "maxLength": 1000 },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "isDemo": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["referenceNumber", "clientId", "invoiceId", "amount", "paymentMethod", "paymentDate", "createdBy"]
+    },
+    "Expense": {
+      "title": "Expense",
+      "description": "Business and project-specific operational expense",
+      "type": "object",
+      "properties": {
+        "referenceNumber": { "type": "string", "maxLength": 40 },
+        "title": { "type": "string", "maxLength": 200 },
+        "category": { "type": "string", "maxLength": 80 },
+        "amount": { "type": "number" },
+        "paymentDate": { "type": "string", "maxLength": 30 },
+        "paymentMethod": { "type": "string", "maxLength": 60 },
+        "paidTo": { "type": "string", "maxLength": 160 },
+        "projectId": { "type": "string", "maxLength": 128 },
+        "projectTitle": { "type": "string", "maxLength": 200 },
+        "receiptName": { "type": "string", "maxLength": 200 },
+        "notes": { "type": "string", "maxLength": 1500 },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "isDemo": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["referenceNumber", "title", "category", "amount", "paymentDate", "createdBy"]
+    },
+    "Reminder": {
+      "title": "Reminder",
+      "description": "Scheduled alarm, deadline reminder, or recurring follow-up",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "maxLength": 200 },
+        "description": { "type": "string", "maxLength": 1500 },
+        "reminderType": { "type": "string", "maxLength": 60 },
+        "projectId": { "type": "string", "maxLength": 128 },
+        "clientId": { "type": "string", "maxLength": 128 },
+        "taskId": { "type": "string", "maxLength": 128 },
+        "date": { "type": "string", "maxLength": 30 },
+        "time": { "type": "string", "maxLength": 20 },
+        "timezone": { "type": "string", "maxLength": 60 },
+        "priority": { "type": "string", "enum": ["Low", "Medium", "High", "Urgent"] },
+        "assignedTo": { "type": "string", "maxLength": 128 },
+        "assignedToName": { "type": "string", "maxLength": 120 },
+        "repeatOption": { "type": "string", "enum": ["One time", "Daily", "Weekly", "Monthly", "Yearly", "Custom interval"] },
+        "customIntervalDays": { "type": "number" },
+        "notificationMethod": { "type": "string", "enum": ["In-app", "Browser", "Sound + Browser", "All"] },
+        "status": { "type": "string", "enum": ["Pending", "Snoozed", "Completed", "Overdue"] },
+        "snoozeUntil": { "type": "string", "maxLength": 40 },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "isDemo": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "date", "time", "priority", "assignedTo", "repeatOption", "status", "createdBy"]
+    },
+    "Notification": {
+      "title": "Notification",
+      "description": "User notification and alarm dispatch log",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128 },
+        "title": { "type": "string", "maxLength": 200 },
+        "message": { "type": "string", "maxLength": 1000 },
+        "category": { "type": "string", "maxLength": 60 },
+        "relatedType": { "type": "string", "maxLength": 40 },
+        "relatedId": { "type": "string", "maxLength": 128 },
+        "read": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "title", "message", "read"]
+    },
+    "CalendarEvent": {
+      "title": "CalendarEvent",
+      "description": "Scheduled meeting, milestone, or collection event",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "maxLength": 200 },
+        "description": { "type": "string", "maxLength": 1500 },
+        "eventType": { "type": "string", "maxLength": 60 },
+        "date": { "type": "string", "maxLength": 30 },
+        "startTime": { "type": "string", "maxLength": 20 },
+        "endTime": { "type": "string", "maxLength": 20 },
+        "projectId": { "type": "string", "maxLength": 128 },
+        "clientId": { "type": "string", "maxLength": 128 },
+        "participantIds": { "type": "array" },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "eventType", "date", "createdBy"]
+    },
+    "TeamMessage": {
+      "title": "TeamMessage",
+      "description": "Internal team communication, announcements, and project/task threads",
+      "type": "object",
+      "properties": {
+        "channelType": { "type": "string", "enum": ["announcement", "project", "task", "direct", "general"] },
+        "channelId": { "type": "string", "maxLength": 128 },
+        "senderId": { "type": "string", "maxLength": 128 },
+        "senderName": { "type": "string", "maxLength": 120 },
+        "senderAvatar": { "type": "string", "maxLength": 500 },
+        "recipientId": { "type": "string", "maxLength": 128 },
+        "body": { "type": "string", "maxLength": 4000 },
+        "mentions": { "type": "array" },
+        "attachmentName": { "type": "string", "maxLength": 200 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["channelType", "channelId", "senderId", "senderName", "body"]
+    },
+    "DocumentRecord": {
+      "title": "DocumentRecord",
+      "description": "Centralized document metadata organized by client, project, task, invoice, quotation, or employee",
+      "type": "object",
+      "properties": {
+        "fileName": { "type": "string", "maxLength": 240 },
+        "mimeType": { "type": "string", "maxLength": 120 },
+        "fileSize": { "type": "number" },
+        "entityType": { "type": "string", "enum": ["Client", "Project", "Task", "Invoice", "Quotation", "Employee"] },
+        "entityId": { "type": "string", "maxLength": 128 },
+        "entityLabel": { "type": "string", "maxLength": 200 },
+        "description": { "type": "string", "maxLength": 1000 },
+        "externalUrl": { "type": "string", "maxLength": 500 },
+        "hasInlineContent": { "type": "boolean" },
+        "uploadedBy": { "type": "string", "maxLength": 128 },
+        "uploadedByName": { "type": "string", "maxLength": 120 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["fileName", "entityType", "entityId", "uploadedBy"]
+    },
+    "ActivityLog": {
+      "title": "ActivityLog",
+      "description": "Immutable audit trail of system actions and value transitions",
+      "type": "object",
+      "properties": {
+        "actorId": { "type": "string", "maxLength": 128 },
+        "actorName": { "type": "string", "maxLength": 120 },
+        "actorRole": { "type": "string", "maxLength": 40 },
+        "action": { "type": "string", "maxLength": 100 },
+        "entityType": { "type": "string", "maxLength": 60 },
+        "entityId": { "type": "string", "maxLength": 128 },
+        "entityReference": { "type": "string", "maxLength": 60 },
+        "summary": { "type": "string", "maxLength": 500 },
+        "previousValue": { "type": "string", "maxLength": 1500 },
+        "newValue": { "type": "string", "maxLength": 1500 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["actorId", "actorName", "action", "entityType", "entityId", "summary"]
+    },
+    "CompanySettings": {
+      "title": "CompanySettings",
+      "description": "Global CODEHUSTLERS branding, prefixes, currency, and timezone configuration",
+      "type": "object",
+      "properties": {
+        "companyName": { "type": "string", "maxLength": 120 },
+        "logoUrl": { "type": "string", "maxLength": 500 },
+        "address": { "type": "string", "maxLength": 400 },
+        "phone": { "type": "string", "maxLength": 80 },
+        "email": { "type": "string", "maxLength": 160 },
+        "website": { "type": "string", "maxLength": 240 },
+        "businessInfo": { "type": "string", "maxLength": 1000 },
+        "currency": { "type": "string", "maxLength": 10 },
+        "timezone": { "type": "string", "maxLength": 60 },
+        "primaryColor": { "type": "string", "maxLength": 20 },
+        "accentColor": { "type": "string", "maxLength": 20 },
+        "prefixes": { "type": "object" },
+        "reminderSound": { "type": "boolean" },
+        "invoiceFooter": { "type": "string", "maxLength": 1000 },
+        "quotationFooter": { "type": "string", "maxLength": 1000 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["companyName", "currency", "timezone"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Staff accounts and role assignments"
+    },
+    "/team_directory/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Non-sensitive team roster for task assignment and mentions"
+    },
+    "/reference_sequences/{seqKey}": {
+      "schema": { "$ref": "#/entities/ReferenceSequence" },
+      "description": "Atomic sequence counters per record type and year"
+    },
+    "/clients/{clientId}": {
+      "schema": { "$ref": "#/entities/Client" },
+      "description": "CRM client accounts"
+    },
+    "/projects/{projectId}": {
+      "schema": { "$ref": "#/entities/Project" },
+      "description": "Agency projects and deliverables"
+    },
+    "/tasks/{taskId}": {
+      "schema": { "$ref": "#/entities/Task" },
+      "description": "Project tasks and assignments"
+    },
+    "/quotations/{quotationId}": {
+      "schema": { "$ref": "#/entities/Quotation" },
+      "description": "Client quotations and proposals"
+    },
+    "/invoices/{invoiceId}": {
+      "schema": { "$ref": "#/entities/Invoice" },
+      "description": "Client invoices"
+    },
+    "/payments/{paymentId}": {
+      "schema": { "$ref": "#/entities/Payment" },
+      "description": "Recorded payments against invoices"
+    },
+    "/expenses/{expenseId}": {
+      "schema": { "$ref": "#/entities/Expense" },
+      "description": "Business and project expenses"
+    },
+    "/reminders/{reminderId}": {
+      "schema": { "$ref": "#/entities/Reminder" },
+      "description": "Scheduled alarms and reminders"
+    },
+    "/notifications/{notificationId}": {
+      "schema": { "$ref": "#/entities/Notification" },
+      "description": "In-app notifications"
+    },
+    "/calendar_events/{eventId}": {
+      "schema": { "$ref": "#/entities/CalendarEvent" },
+      "description": "Calendar meetings and schedules"
+    },
+    "/team_messages/{messageId}": {
+      "schema": { "$ref": "#/entities/TeamMessage" },
+      "description": "Internal team communication messages"
+    },
+    "/documents/{documentId}": {
+      "schema": { "$ref": "#/entities/DocumentRecord" },
+      "description": "Document registry metadata"
+    },
+    "/document_contents/{documentId}": {
+      "schema": { "$ref": "#/entities/DocumentRecord" },
+      "description": "Uploaded file preview payloads"
+    },
+    "/activity_logs/{logId}": {
+      "schema": { "$ref": "#/entities/ActivityLog" },
+      "description": "Immutable audit trail"
+    },
+    "/company_settings/{settingId}": {
+      "schema": { "$ref": "#/entities/CompanySettings" },
+      "description": "Company branding and configuration"
+    }
+  }
+}

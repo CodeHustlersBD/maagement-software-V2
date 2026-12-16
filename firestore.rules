@@ -1,0 +1,774 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Helper Primitives ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidOptStr(data, field, maxLen) {
+      return !(field in data) || (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    function isValidReqStr(data, field, maxLen) {
+      return field in data && data[field] is string && data[field].size() >= 1 && data[field].size() <= maxLen;
+    }
+
+    function isValidOptNum(data, field) {
+      return !(field in data) || (data[field] is int || data[field] is float);
+    }
+
+    function isValidOptBool(data, field) {
+      return !(field in data) || data[field] is bool;
+    }
+
+    function isBootstrappedCeo() {
+      return isVerified() && request.auth.token.email == 'hitakereuga@gmail.com';
+    }
+
+    function userExists() {
+      return exists(/databases/$(database)/documents/users/$(request.auth.uid));
+    }
+
+    function currentUserRole() {
+      return userExists() ? get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role : '';
+    }
+
+    function isSuperAdmin() {
+      return isBootstrappedCeo() || (isVerified() && currentUserRole() == 'SUPER_ADMIN');
+    }
+
+    function isAdmin() {
+      return isSuperAdmin() || (isVerified() && currentUserRole() == 'ADMIN');
+    }
+
+    function isAccountant() {
+      return isSuperAdmin() || (isVerified() && currentUserRole() == 'ACCOUNTANT');
+    }
+
+    function isFinanceAuthorized() {
+      return isSuperAdmin() || isAdmin() || isAccountant();
+    }
+
+    function isStaffMember() {
+      return isVerified() && (isBootstrappedCeo() || userExists());
+    }
+
+    function isOwner(uid) {
+      return isVerified() && request.auth.uid == uid;
+    }
+
+    // --- Validation Blueprints ---
+
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['uid', 'email', 'fullName', 'role', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'uid', 'employeeCode', 'email', 'fullName', 'role', 'designation',
+          'department', 'phone', 'joiningDate', 'status', 'avatarUrl', 'createdAt', 'updatedAt'
+        ])
+        && isValidReqStr(data, 'uid', 128)
+        && isValidReqStr(data, 'email', 160)
+        && isValidReqStr(data, 'fullName', 120)
+        && data.role in ['SUPER_ADMIN', 'ADMIN', 'EMPLOYEE', 'ACCOUNTANT']
+        && data.status in ['Active', 'Inactive', 'On Leave']
+        && isValidOptStr(data, 'employeeCode', 40)
+        && isValidOptStr(data, 'designation', 100)
+        && isValidOptStr(data, 'department', 80)
+        && isValidOptStr(data, 'phone', 40)
+        && isValidOptStr(data, 'joiningDate', 30)
+        && isValidOptStr(data, 'avatarUrl', 500)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidTeamDirectory(data) {
+      return data.keys().hasAll(['uid', 'fullName', 'role', 'status', 'updatedAt'])
+        && data.keys().hasOnly([
+          'uid', 'employeeCode', 'fullName', 'role', 'designation',
+          'department', 'status', 'avatarUrl', 'updatedAt'
+        ])
+        && isValidReqStr(data, 'uid', 128)
+        && isValidReqStr(data, 'fullName', 120)
+        && data.role in ['SUPER_ADMIN', 'ADMIN', 'EMPLOYEE', 'ACCOUNTANT']
+        && data.status in ['Active', 'Inactive', 'On Leave']
+        && isValidOptStr(data, 'employeeCode', 40)
+        && isValidOptStr(data, 'designation', 100)
+        && isValidOptStr(data, 'department', 80)
+        && isValidOptStr(data, 'avatarUrl', 500)
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidReferenceSequence(data) {
+      return data.keys().hasAll(['prefix', 'entityType', 'year', 'lastNumber', 'updatedAt'])
+        && data.keys().hasOnly(['prefix', 'entityType', 'year', 'lastNumber', 'updatedAt'])
+        && isValidReqStr(data, 'prefix', 20)
+        && isValidReqStr(data, 'entityType', 20)
+        && data.year is int && data.year >= 2024 && data.year <= 2100
+        && data.lastNumber is int && data.lastNumber >= 1
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidClient(data) {
+      return data.keys().hasAll(['referenceNumber', 'companyName', 'contactPerson', 'status', 'createdBy', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'referenceNumber', 'companyName', 'contactPerson', 'phone', 'whatsapp',
+          'email', 'address', 'companyDetails', 'website', 'facebookPage',
+          'notes', 'status', 'createdBy', 'isDemo', 'createdAt', 'updatedAt'
+        ])
+        && isValidReqStr(data, 'referenceNumber', 40)
+        && isValidReqStr(data, 'companyName', 160)
+        && isValidReqStr(data, 'contactPerson', 120)
+        && data.status in ['Lead', 'Active', 'Inactive', 'Archived']
+        && isValidReqStr(data, 'createdBy', 128)
+        && isValidOptStr(data, 'phone', 40)
+        && isValidOptStr(data, 'whatsapp', 40)
+        && isValidOptStr(data, 'email', 160)
+        && isValidOptStr(data, 'address', 400)
+        && isValidOptStr(data, 'companyDetails', 1000)
+        && isValidOptStr(data, 'website', 240)
+        && isValidOptStr(data, 'facebookPage', 240)
+        && isValidOptStr(data, 'notes', 3000)
+        && isValidOptBool(data, 'isDemo')
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidProject(data) {
+      return data.keys().hasAll(['referenceNumber', 'title', 'clientId', 'category', 'status', 'priority', 'managerId', 'memberIds', 'createdBy', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'referenceNumber', 'title', 'clientId', 'clientName', 'category',
+          'description', 'requirements', 'startDate', 'expectedDeliveryDate',
+          'actualCompletionDate', 'budget', 'agreedPrice', 'advancePayment',
+          'remainingPayment', 'priority', 'managerId', 'managerName', 'memberIds',
+          'status', 'progress', 'notes', 'milestones', 'createdBy', 'isDemo', 'createdAt', 'updatedAt'
+        ])
+        && isValidReqStr(data, 'referenceNumber', 40)
+        && isValidReqStr(data, 'title', 200)
+        && isValidReqStr(data, 'clientId', 128)
+        && isValidReqStr(data, 'category', 80)
+        && isValidReqStr(data, 'status', 40)
+        && data.priority in ['Low', 'Medium', 'High', 'Urgent']
+        && isValidReqStr(data, 'managerId', 128)
+        && data.memberIds is list && data.memberIds.size() <= 50
+        && (data.memberIds.size() == 0 || data.memberIds[0] is string)
+        && (!('milestones' in data) || (data.milestones is list && data.milestones.size() <= 30 && (data.milestones.size() == 0 || data.milestones[0] is map)))
+        && isValidReqStr(data, 'createdBy', 128)
+        && isValidOptStr(data, 'clientName', 160)
+        && isValidOptStr(data, 'description', 4000)
+        && isValidOptStr(data, 'requirements', 4000)
+        && isValidOptStr(data, 'startDate', 30)
+        && isValidOptStr(data, 'expectedDeliveryDate', 30)
+        && isValidOptStr(data, 'actualCompletionDate', 30)
+        && isValidOptStr(data, 'managerName', 120)
+        && isValidOptStr(data, 'notes', 4000)
+        && isValidOptNum(data, 'budget')
+        && isValidOptNum(data, 'agreedPrice')
+        && isValidOptNum(data, 'advancePayment')
+        && isValidOptNum(data, 'remainingPayment')
+        && isValidOptNum(data, 'progress')
+        && isValidOptBool(data, 'isDemo')
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidTask(data) {
+      return data.keys().hasAll(['referenceNumber', 'title', 'projectId', 'status', 'priority', 'assigneeIds', 'assignedBy', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'referenceNumber', 'title', 'description', 'projectId', 'projectTitle',
+          'department', 'assigneeIds', 'assignedBy', 'assignedByName', 'startDate',
+          'dueDate', 'priority', 'status', 'estimatedHours', 'actualHours',
+          'completionPercent', 'dependencyTaskId', 'subtasks', 'completedBy',
+          'completedByName', 'completedAt', 'isDemo', 'createdAt', 'updatedAt'
+        ])
+        && isValidReqStr(data, 'referenceNumber', 40)
+        && isValidReqStr(data, 'title', 200)
+        && isValidReqStr(data, 'projectId', 128)
+        && data.status in ['To Do', 'Assigned', 'In Progress', 'Waiting', 'Under Review', 'Revision Required', 'Completed', 'Cancelled']
+        && data.priority in ['Low', 'Medium', 'High', 'Urgent']
+        && data.assigneeIds is list && data.assigneeIds.size() <= 25
+        && (data.assigneeIds.size() == 0 || data.assigneeIds[0] is string)
+        && (!('subtasks' in data) || (data.subtasks is list && data.subtasks.size() <= 30 && (data.subtasks.size() == 0 || data.subtasks[0] is map)))
+        && isValidReqStr(data, 'assignedBy', 128)
+        && isValidOptStr(data, 'description', 3000)
+        && isValidOptStr(data, 'projectTitle', 200)
+        && isValidOptStr(data, 'department', 80)
+        && isValidOptStr(data, 'assignedByName', 120)
+        && isValidOptStr(data, 'startDate', 30)
+        && isValidOptStr(data, 'dueDate', 30)
+        && isValidOptStr(data, 'dependencyTaskId', 128)
+        && isValidOptStr(data, 'completedBy', 128)
+        && isValidOptStr(data, 'completedByName', 120)
+        && isValidOptStr(data, 'completedAt', 40)
+        && isValidOptNum(data, 'estimatedHours')
+        && isValidOptNum(data, 'actualHours')
+        && isValidOptNum(data, 'completionPercent')
+        && isValidOptBool(data, 'isDemo')
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidQuotation(data) {
+      return data.keys().hasAll(['referenceNumber', 'clientId', 'projectTitle', 'items', 'totalAmount', 'status', 'createdBy', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'referenceNumber', 'clientId', 'clientName', 'projectTitle', 'projectCategory',
+          'items', 'subtotal', 'discount', 'taxPercent', 'taxAmount', 'totalAmount',
+          'paymentTerms', 'validityDate', 'notes', 'termsAndConditions', 'status',
+          'convertedProjectId', 'convertedInvoiceId', 'createdBy', 'isDemo', 'createdAt', 'updatedAt'
+        ])
+        && isValidReqStr(data, 'referenceNumber', 40)
+        && isValidReqStr(data, 'clientId', 128)
+        && isValidReqStr(data, 'projectTitle', 200)
+        && data.items is list && data.items.size() <= 50
+        && (data.items.size() == 0 || data.items[0] is map)
+        && (data.totalAmount is int || data.totalAmount is float)
+        && data.status in ['Draft', 'Sent', 'Viewed', 'Approved', 'Rejected', 'Expired']
+        && isValidReqStr(data, 'createdBy', 128)
+        && isValidOptStr(data, 'clientName', 160)
+        && isValidOptStr(data, 'projectCategory', 80)
+        && isValidOptStr(data, 'paymentTerms', 1000)
+        && isValidOptStr(data, 'validityDate', 30)
+        && isValidOptStr(data, 'notes', 2000)
+        && isValidOptStr(data, 'termsAndConditions', 3000)
+        && isValidOptStr(data, 'convertedProjectId', 128)
+        && isValidOptStr(data, 'convertedInvoiceId', 128)
+        && isValidOptNum(data, 'subtotal')
+        && isValidOptNum(data, 'discount')
+        && isValidOptNum(data, 'taxPercent')
+        && isValidOptNum(data, 'taxAmount')
+        && isValidOptBool(data, 'isDemo')
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidInvoice(data) {
+      return data.keys().hasAll(['referenceNumber', 'clientId', 'invoiceDate', 'dueDate', 'items', 'totalAmount', 'amountPaid', 'remainingBalance', 'status', 'createdBy', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'referenceNumber', 'clientId', 'clientName', 'projectId', 'projectTitle',
+          'invoiceDate', 'dueDate', 'items', 'subtotal', 'discount', 'taxAmount',
+          'totalAmount', 'amountPaid', 'remainingBalance', 'paymentInstructions',
+          'status', 'createdBy', 'isDemo', 'createdAt', 'updatedAt'
+        ])
+        && isValidReqStr(data, 'referenceNumber', 40)
+        && isValidReqStr(data, 'clientId', 128)
+        && isValidReqStr(data, 'invoiceDate', 30)
+        && isValidReqStr(data, 'dueDate', 30)
+        && data.items is list && data.items.size() <= 50
+        && (data.items.size() == 0 || data.items[0] is map)
+        && (data.totalAmount is int || data.totalAmount is float)
+        && (data.amountPaid is int || data.amountPaid is float)
+        && (data.remainingBalance is int || data.remainingBalance is float)
+        && data.status in ['Unpaid', 'Partially Paid', 'Paid', 'Overdue', 'Refunded']
+        && isValidReqStr(data, 'createdBy', 128)
+        && isValidOptStr(data, 'clientName', 160)
+        && isValidOptStr(data, 'projectId', 128)
+        && isValidOptStr(data, 'projectTitle', 200)
+        && isValidOptStr(data, 'paymentInstructions', 1000)
+        && isValidOptNum(data, 'subtotal')
+        && isValidOptNum(data, 'discount')
+        && isValidOptNum(data, 'taxAmount')
+        && isValidOptBool(data, 'isDemo')
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPayment(data) {
+      return data.keys().hasAll(['referenceNumber', 'clientId', 'invoiceId', 'amount', 'paymentMethod', 'paymentDate', 'createdBy', 'createdAt'])
+        && data.keys().hasOnly([
+          'referenceNumber', 'clientId', 'clientName', 'projectId', 'invoiceId',
+          'invoiceReference', 'amount', 'paymentMethod', 'transactionId', 'paymentDate',
+          'receivedBy', 'notes', 'createdBy', 'isDemo', 'createdAt'
+        ])
+        && isValidReqStr(data, 'referenceNumber', 40)
+        && isValidReqStr(data, 'clientId', 128)
+        && isValidReqStr(data, 'invoiceId', 128)
+        && (data.amount is int || data.amount is float) && data.amount > 0
+        && data.paymentMethod in ['Cash', 'Bank Transfer', 'bKash', 'Nagad', 'Rocket', 'Other']
+        && isValidReqStr(data, 'paymentDate', 30)
+        && isValidReqStr(data, 'createdBy', 128)
+        && isValidOptStr(data, 'clientName', 160)
+        && isValidOptStr(data, 'projectId', 128)
+        && isValidOptStr(data, 'invoiceReference', 40)
+        && isValidOptStr(data, 'transactionId', 120)
+        && isValidOptStr(data, 'receivedBy', 120)
+        && isValidOptStr(data, 'notes', 1000)
+        && isValidOptBool(data, 'isDemo')
+        && data.createdAt is timestamp;
+    }
+
+    function isValidExpense(data) {
+      return data.keys().hasAll(['referenceNumber', 'title', 'category', 'amount', 'paymentDate', 'createdBy', 'createdAt'])
+        && data.keys().hasOnly([
+          'referenceNumber', 'title', 'category', 'amount', 'paymentDate',
+          'paymentMethod', 'paidTo', 'projectId', 'projectTitle', 'receiptName',
+          'notes', 'createdBy', 'isDemo', 'createdAt'
+        ])
+        && isValidReqStr(data, 'referenceNumber', 40)
+        && isValidReqStr(data, 'title', 200)
+        && isValidReqStr(data, 'category', 80)
+        && (data.amount is int || data.amount is float) && data.amount >= 0
+        && isValidReqStr(data, 'paymentDate', 30)
+        && isValidReqStr(data, 'createdBy', 128)
+        && isValidOptStr(data, 'paymentMethod', 60)
+        && isValidOptStr(data, 'paidTo', 160)
+        && isValidOptStr(data, 'projectId', 128)
+        && isValidOptStr(data, 'projectTitle', 200)
+        && isValidOptStr(data, 'receiptName', 200)
+        && isValidOptStr(data, 'notes', 1500)
+        && isValidOptBool(data, 'isDemo')
+        && data.createdAt is timestamp;
+    }
+
+    function isValidReminder(data) {
+      return data.keys().hasAll(['title', 'date', 'time', 'priority', 'assignedTo', 'repeatOption', 'status', 'createdBy', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'title', 'description', 'reminderType', 'projectId', 'clientId', 'taskId',
+          'date', 'time', 'timezone', 'priority', 'assignedTo', 'assignedToName',
+          'repeatOption', 'customIntervalDays', 'notificationMethod', 'status',
+          'snoozeUntil', 'createdBy', 'isDemo', 'createdAt', 'updatedAt'
+        ])
+        && isValidReqStr(data, 'title', 200)
+        && isValidReqStr(data, 'date', 30)
+        && isValidReqStr(data, 'time', 20)
+        && data.priority in ['Low', 'Medium', 'High', 'Urgent']
+        && isValidReqStr(data, 'assignedTo', 128)
+        && data.repeatOption in ['One time', 'Daily', 'Weekly', 'Monthly', 'Yearly', 'Custom interval']
+        && data.status in ['Pending', 'Snoozed', 'Completed', 'Overdue']
+        && isValidReqStr(data, 'createdBy', 128)
+        && isValidOptStr(data, 'description', 1500)
+        && isValidOptStr(data, 'reminderType', 60)
+        && isValidOptStr(data, 'projectId', 128)
+        && isValidOptStr(data, 'clientId', 128)
+        && isValidOptStr(data, 'taskId', 128)
+        && isValidOptStr(data, 'timezone', 60)
+        && isValidOptStr(data, 'assignedToName', 120)
+        && isValidOptStr(data, 'notificationMethod', 40)
+        && isValidOptStr(data, 'snoozeUntil', 40)
+        && isValidOptNum(data, 'customIntervalDays')
+        && isValidOptBool(data, 'isDemo')
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidNotification(data) {
+      return data.keys().hasAll(['userId', 'title', 'message', 'read', 'createdAt'])
+        && data.keys().hasOnly([
+          'userId', 'title', 'message', 'category', 'relatedType', 'relatedId', 'read', 'createdAt'
+        ])
+        && isValidReqStr(data, 'userId', 128)
+        && isValidReqStr(data, 'title', 200)
+        && isValidReqStr(data, 'message', 1000)
+        && data.read is bool
+        && isValidOptStr(data, 'category', 60)
+        && isValidOptStr(data, 'relatedType', 40)
+        && isValidOptStr(data, 'relatedId', 128)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidCalendarEvent(data) {
+      return data.keys().hasAll(['title', 'eventType', 'date', 'createdBy', 'createdAt'])
+        && data.keys().hasOnly([
+          'title', 'description', 'eventType', 'date', 'startTime', 'endTime',
+          'projectId', 'clientId', 'participantIds', 'createdBy', 'createdAt'
+        ])
+        && isValidReqStr(data, 'title', 200)
+        && isValidReqStr(data, 'eventType', 60)
+        && isValidReqStr(data, 'date', 30)
+        && isValidReqStr(data, 'createdBy', 128)
+        && isValidOptStr(data, 'description', 1500)
+        && isValidOptStr(data, 'startTime', 20)
+        && isValidOptStr(data, 'endTime', 20)
+        && isValidOptStr(data, 'projectId', 128)
+        && isValidOptStr(data, 'clientId', 128)
+        && (!('participantIds' in data) || (data.participantIds is list && data.participantIds.size() <= 30 && (data.participantIds.size() == 0 || data.participantIds[0] is string)))
+        && data.createdAt is timestamp;
+    }
+
+    function isValidTeamMessage(data) {
+      return data.keys().hasAll(['channelType', 'channelId', 'senderId', 'senderName', 'body', 'createdAt'])
+        && data.keys().hasOnly([
+          'channelType', 'channelId', 'senderId', 'senderName', 'senderAvatar',
+          'recipientId', 'body', 'mentions', 'attachmentName', 'createdAt'
+        ])
+        && data.channelType in ['announcement', 'project', 'task', 'direct', 'general']
+        && isValidReqStr(data, 'channelId', 128)
+        && isValidReqStr(data, 'senderId', 128)
+        && isValidReqStr(data, 'senderName', 120)
+        && isValidReqStr(data, 'body', 4000)
+        && isValidOptStr(data, 'senderAvatar', 500)
+        && isValidOptStr(data, 'recipientId', 128)
+        && isValidOptStr(data, 'attachmentName', 200)
+        && (!('mentions' in data) || (data.mentions is list && data.mentions.size() <= 20 && (data.mentions.size() == 0 || data.mentions[0] is string)))
+        && data.createdAt is timestamp;
+    }
+
+    function isValidDocumentRecord(data) {
+      return data.keys().hasAll(['fileName', 'entityType', 'entityId', 'uploadedBy', 'createdAt'])
+        && data.keys().hasOnly([
+          'fileName', 'mimeType', 'fileSize', 'entityType', 'entityId', 'entityLabel',
+          'description', 'externalUrl', 'hasInlineContent', 'uploadedBy', 'uploadedByName', 'createdAt'
+        ])
+        && isValidReqStr(data, 'fileName', 240)
+        && data.entityType in ['Client', 'Project', 'Task', 'Invoice', 'Quotation', 'Employee']
+        && isValidReqStr(data, 'entityId', 128)
+        && isValidReqStr(data, 'uploadedBy', 128)
+        && isValidOptStr(data, 'mimeType', 120)
+        && isValidOptNum(data, 'fileSize')
+        && isValidOptStr(data, 'entityLabel', 200)
+        && isValidOptStr(data, 'description', 1000)
+        && isValidOptStr(data, 'externalUrl', 500)
+        && isValidOptBool(data, 'hasInlineContent')
+        && isValidOptStr(data, 'uploadedByName', 120)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidDocumentContent(data) {
+      return data.keys().hasAll(['dataUrl', 'uploadedBy', 'createdAt'])
+        && data.keys().hasOnly(['dataUrl', 'uploadedBy', 'createdAt'])
+        && isValidReqStr(data, 'dataUrl', 750000)
+        && isValidReqStr(data, 'uploadedBy', 128)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidActivityLog(data) {
+      return data.keys().hasAll(['actorId', 'actorName', 'action', 'entityType', 'entityId', 'summary', 'createdAt'])
+        && data.keys().hasOnly([
+          'actorId', 'actorName', 'actorRole', 'action', 'entityType', 'entityId',
+          'entityReference', 'summary', 'previousValue', 'newValue', 'createdAt'
+        ])
+        && isValidReqStr(data, 'actorId', 128)
+        && isValidReqStr(data, 'actorName', 120)
+        && isValidReqStr(data, 'action', 100)
+        && isValidReqStr(data, 'entityType', 60)
+        && isValidReqStr(data, 'entityId', 128)
+        && isValidReqStr(data, 'summary', 500)
+        && isValidOptStr(data, 'actorRole', 40)
+        && isValidOptStr(data, 'entityReference', 60)
+        && isValidOptStr(data, 'previousValue', 1500)
+        && isValidOptStr(data, 'newValue', 1500)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidCompanySettings(data) {
+      return data.keys().hasAll(['companyName', 'currency', 'timezone', 'updatedAt'])
+        && data.keys().hasOnly([
+          'companyName', 'logoUrl', 'address', 'phone', 'email', 'website',
+          'businessInfo', 'currency', 'timezone', 'primaryColor', 'accentColor',
+          'prefixes', 'reminderSound', 'invoiceFooter', 'quotationFooter', 'updatedAt'
+        ])
+        && isValidReqStr(data, 'companyName', 120)
+        && isValidReqStr(data, 'currency', 10)
+        && isValidReqStr(data, 'timezone', 60)
+        && isValidOptStr(data, 'logoUrl', 500)
+        && isValidOptStr(data, 'address', 400)
+        && isValidOptStr(data, 'phone', 80)
+        && isValidOptStr(data, 'email', 160)
+        && isValidOptStr(data, 'website', 240)
+        && isValidOptStr(data, 'businessInfo', 1000)
+        && isValidOptStr(data, 'primaryColor', 20)
+        && isValidOptStr(data, 'accentColor', 20)
+        && (!('prefixes' in data) || data.prefixes is map)
+        && isValidOptBool(data, 'reminderSound')
+        && isValidOptStr(data, 'invoiceFooter', 1000)
+        && isValidOptStr(data, 'quotationFooter', 1000)
+        && data.updatedAt is timestamp;
+    }
+
+    // --- Collection Rules ---
+
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin() || isAccountant());
+      allow list: if isAdmin() || isAccountant();
+      allow create: if isValidId(userId) && isVerified() && isValidUserProfile(incoming())
+        && incoming().uid == userId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          isSuperAdmin() ||
+          (isOwner(userId) && (
+            (isBootstrappedCeo() && incoming().role == 'SUPER_ADMIN') ||
+            (!isBootstrappedCeo() && incoming().role == 'EMPLOYEE')
+          ))
+        );
+      allow update: if isValidId(userId) && isVerified() && isValidUserProfile(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isSuperAdmin() ||
+          (isOwner(userId) && incoming().role == existing().role && incoming().diff(existing()).affectedKeys().hasOnly(['fullName', 'phone', 'designation', 'department', 'avatarUrl', 'updatedAt']))
+        );
+      allow delete: if isValidId(userId) && isSuperAdmin();
+    }
+
+    match /team_directory/{userId} {
+      allow get: if isValidId(userId) && isStaffMember();
+      allow list: if isStaffMember();
+      allow create: if isValidId(userId) && isVerified() && isValidTeamDirectory(incoming())
+        && incoming().uid == userId
+        && incoming().updatedAt == request.time
+        && (
+          isSuperAdmin() || isAdmin() ||
+          (isOwner(userId) && (
+            (isBootstrappedCeo() && incoming().role == 'SUPER_ADMIN') ||
+            (!isBootstrappedCeo() && incoming().role == 'EMPLOYEE')
+          ))
+        );
+      allow update: if isValidId(userId) && isVerified() && isValidTeamDirectory(incoming())
+        && incoming().uid == existing().uid
+        && incoming().updatedAt == request.time
+        && (
+          isSuperAdmin() || isAdmin() ||
+          (isOwner(userId) && incoming().role == existing().role && incoming().diff(existing()).affectedKeys().hasOnly(['fullName', 'designation', 'department', 'avatarUrl', 'updatedAt']))
+        );
+      allow delete: if isValidId(userId) && isSuperAdmin();
+    }
+
+    match /reference_sequences/{seqKey} {
+      allow get: if isValidId(seqKey) && isStaffMember();
+      allow list: if isAdmin();
+      allow create: if isValidId(seqKey) && seqKey.matches('^[A-Z]+_[0-9]{4}$')
+        && isStaffMember() && isValidReferenceSequence(incoming())
+        && incoming().lastNumber == 1
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(seqKey) && seqKey.matches('^[A-Z]+_[0-9]{4}$')
+        && isStaffMember() && isValidReferenceSequence(incoming())
+        && incoming().prefix == existing().prefix
+        && incoming().entityType == existing().entityType
+        && incoming().year == existing().year
+        && incoming().lastNumber == existing().lastNumber + 1
+        && incoming().updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    match /clients/{clientId} {
+      allow get: if isValidId(clientId) && isStaffMember();
+      allow list: if isStaffMember();
+      allow create: if isValidId(clientId) && isAdmin() && isValidClient(incoming())
+        && incoming().createdBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(clientId) && isAdmin() && isValidClient(incoming())
+        && incoming().createdBy == existing().createdBy
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(clientId) && isSuperAdmin();
+    }
+
+    match /projects/{projectId} {
+      allow get: if isValidId(projectId) && (
+        isAdmin() || isAccountant() ||
+        (isStaffMember() && request.auth.uid in existing().memberIds)
+      );
+      allow list: if isAdmin() || isAccountant() || (isStaffMember() && request.auth.uid in resource.data.memberIds);
+      allow create: if isValidId(projectId) && isAdmin() && isValidProject(incoming())
+        && incoming().createdBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(projectId) && isVerified() && isValidProject(incoming())
+        && incoming().createdBy == existing().createdBy
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (isStaffMember() && request.auth.uid in existing().memberIds && incoming().diff(existing()).affectedKeys().hasOnly(['progress', 'notes', 'milestones', 'status', 'updatedAt']))
+        );
+      allow delete: if isValidId(projectId) && isSuperAdmin();
+    }
+
+    match /tasks/{taskId} {
+      allow get: if isValidId(taskId) && (
+        isAdmin() ||
+        (isStaffMember() && request.auth.uid in existing().assigneeIds)
+      );
+      allow list: if isAdmin() || (isStaffMember() && request.auth.uid in resource.data.assigneeIds);
+      allow create: if isValidId(taskId) && isStaffMember() && isValidTask(incoming())
+        && incoming().assignedBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (isAdmin() || request.auth.uid in incoming().assigneeIds);
+      allow update: if isValidId(taskId) && isStaffMember() && isValidTask(incoming())
+        && incoming().assignedBy == existing().assignedBy
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (request.auth.uid in existing().assigneeIds && incoming().diff(existing()).affectedKeys().hasOnly([
+            'status', 'actualHours', 'completionPercent', 'subtasks', 'completedBy', 'completedByName', 'completedAt', 'updatedAt'
+          ]))
+        );
+      allow delete: if isValidId(taskId) && isAdmin();
+    }
+
+    match /quotations/{quotationId} {
+      allow get: if isValidId(quotationId) && isFinanceAuthorized();
+      allow list: if isFinanceAuthorized();
+      allow create: if isValidId(quotationId) && isFinanceAuthorized() && isValidQuotation(incoming())
+        && incoming().createdBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(quotationId) && isFinanceAuthorized() && isValidQuotation(incoming())
+        && incoming().createdBy == existing().createdBy
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(quotationId) && isSuperAdmin();
+    }
+
+    match /invoices/{invoiceId} {
+      allow get: if isValidId(invoiceId) && isFinanceAuthorized();
+      allow list: if isFinanceAuthorized();
+      allow create: if isValidId(invoiceId) && isFinanceAuthorized() && isValidInvoice(incoming())
+        && incoming().createdBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(invoiceId) && isFinanceAuthorized() && isValidInvoice(incoming())
+        && incoming().createdBy == existing().createdBy
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(invoiceId) && isSuperAdmin();
+    }
+
+    match /payments/{paymentId} {
+      allow get: if isValidId(paymentId) && isFinanceAuthorized();
+      allow list: if isFinanceAuthorized();
+      allow create: if isValidId(paymentId) && isFinanceAuthorized() && isValidPayment(incoming())
+        && incoming().createdBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && exists(/databases/$(database)/documents/invoices/$(incoming().invoiceId));
+      allow update: if false;
+      allow delete: if isValidId(paymentId) && isSuperAdmin();
+    }
+
+    match /expenses/{expenseId} {
+      allow get: if isValidId(expenseId) && isFinanceAuthorized();
+      allow list: if isFinanceAuthorized();
+      allow create: if isValidId(expenseId) && isFinanceAuthorized() && isValidExpense(incoming())
+        && incoming().createdBy == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update: if isValidId(expenseId) && isFinanceAuthorized() && isValidExpense(incoming())
+        && incoming().createdBy == existing().createdBy
+        && incoming().createdAt == existing().createdAt;
+      allow delete: if isValidId(expenseId) && isSuperAdmin();
+    }
+
+    match /reminders/{reminderId} {
+      allow get: if isValidId(reminderId) && (isAdmin() || (isStaffMember() && (existing().assignedTo == request.auth.uid || existing().createdBy == request.auth.uid)));
+      allow list: if isAdmin() || (isStaffMember() && resource.data.assignedTo == request.auth.uid);
+      allow create: if isValidId(reminderId) && isStaffMember() && isValidReminder(incoming())
+        && incoming().createdBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(reminderId) && isStaffMember() && isValidReminder(incoming())
+        && incoming().createdBy == existing().createdBy
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (isAdmin() || existing().assignedTo == request.auth.uid || existing().createdBy == request.auth.uid);
+      allow delete: if isValidId(reminderId) && (isAdmin() || (isStaffMember() && existing().createdBy == request.auth.uid));
+    }
+
+    match /notifications/{notificationId} {
+      allow get: if isValidId(notificationId) && isStaffMember() && existing().userId == request.auth.uid;
+      allow list: if isStaffMember() && resource.data.userId == request.auth.uid;
+      allow create: if isValidId(notificationId) && isStaffMember() && isValidNotification(incoming())
+        && incoming().createdAt == request.time;
+      allow update: if isValidId(notificationId) && isStaffMember() && existing().userId == request.auth.uid
+        && isValidNotification(incoming())
+        && incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['read']);
+      allow delete: if isValidId(notificationId) && isStaffMember() && existing().userId == request.auth.uid;
+    }
+
+    match /calendar_events/{eventId} {
+      allow get: if isValidId(eventId) && isStaffMember();
+      allow list: if isStaffMember();
+      allow create: if isValidId(eventId) && isStaffMember() && isValidCalendarEvent(incoming())
+        && incoming().createdBy == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update: if isValidId(eventId) && (isAdmin() || (isStaffMember() && existing().createdBy == request.auth.uid))
+        && isValidCalendarEvent(incoming())
+        && incoming().createdBy == existing().createdBy
+        && incoming().createdAt == existing().createdAt;
+      allow delete: if isValidId(eventId) && (isAdmin() || (isStaffMember() && existing().createdBy == request.auth.uid));
+    }
+
+    match /team_messages/{messageId} {
+      allow get: if isValidId(messageId) && isStaffMember();
+      allow list: if isStaffMember();
+      allow create: if isValidId(messageId) && isStaffMember() && isValidTeamMessage(incoming())
+        && incoming().senderId == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isValidId(messageId) && (isSuperAdmin() || (isStaffMember() && existing().senderId == request.auth.uid));
+    }
+
+    match /documents/{documentId} {
+      allow get: if isValidId(documentId) && (
+        isAdmin() || isAccountant() ||
+        (isStaffMember() && !(existing().entityType in ['Invoice', 'Quotation']))
+      );
+      allow list: if isAdmin() || isAccountant() || (isStaffMember() && resource.data.uploadedBy == request.auth.uid);
+      allow create: if isValidId(documentId) && isStaffMember() && isValidDocumentRecord(incoming())
+        && incoming().uploadedBy == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update: if isValidId(documentId) && (isAdmin() || (isStaffMember() && existing().uploadedBy == request.auth.uid))
+        && isValidDocumentRecord(incoming())
+        && incoming().uploadedBy == existing().uploadedBy
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['fileName', 'description']);
+      allow delete: if isValidId(documentId) && (isAdmin() || (isStaffMember() && existing().uploadedBy == request.auth.uid));
+    }
+
+    match /document_contents/{documentId} {
+      allow get: if isValidId(documentId) && isStaffMember();
+      allow list: if false;
+      allow create: if isValidId(documentId) && isStaffMember() && isValidDocumentContent(incoming())
+        && incoming().uploadedBy == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isValidId(documentId) && (isAdmin() || (isStaffMember() && existing().uploadedBy == request.auth.uid));
+    }
+
+    match /activity_logs/{logId} {
+      allow get: if isValidId(logId) && (isAdmin() || isAccountant() || (isStaffMember() && existing().actorId == request.auth.uid));
+      allow list: if isAdmin() || isAccountant() || (isStaffMember() && resource.data.actorId == request.auth.uid);
+      allow create: if isValidId(logId) && isStaffMember() && isValidActivityLog(incoming())
+        && incoming().actorId == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if false;
+    }
+
+    match /company_settings/{settingId} {
+      allow get: if isValidId(settingId) && isStaffMember();
+      allow list: if isStaffMember();
+      allow create: if isValidId(settingId) && isSuperAdmin() && isValidCompanySettings(incoming())
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(settingId) && isSuperAdmin() && isValidCompanySettings(incoming())
+        && incoming().updatedAt == request.time;
+      allow delete: if false;
+    }
+  }
+}
